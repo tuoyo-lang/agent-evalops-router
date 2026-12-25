@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-evalops-router"
+version = "0.1.0"
+description = "Zero-trust EvalOps control plane and tiered LLM router consuming MCP TelemetrySpans."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "httpx>=0.28.0,<1.0.0",
+    "pydantic>=2.14.0,<3.0.0",
+    "pyyaml>=6.0.2,<7.0.0",
+    "uvicorn>=0.34.0,<1.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=0.1.0",
+    "hypothesis>=6.120.0",
+    "mypy>=1.15.0",
+    "pytest>=8.3.0",
+    "ruff>=0.9.0",
+    "types-PyYAML>=6.0.12",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_evalops_router"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S106"]
+"benchmarks/**/*.py" = ["S101", "S105", "S106"]
+"evals/**/*.py" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+disallow_any_generics = true
+disable_error_code = ["prop-decorator"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

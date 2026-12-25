@@ -1,0 +1,75 @@
+name: CI Verification & Container Gate
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify:
+    name: Lint, Strict Typing, 32/32 EvalOps Suites & Fuzzing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.11
+        run: uv python install 3.11
+
+      - name: Sync frozen dependencies
+        run: uv sync --frozen
+
+      - name: Ruff lint
+        run: uv run ruff check src benchmarks evals tests
+
+      - name: Mypy strict type check
+        run: uv run mypy src benchmarks evals tests
+
+      - name: Run 20/20 core security & domain benchmark
+        run: uv run python -m benchmarks.benchmark_runner
+
+      - name: Run 12/12 extended EvalOps routing & reliability suite
+        run: uv run python -m evals.run_evalops_suite
+
+      - name: Run pytest & Hypothesis fuzzing
+        run: uv run pytest -v
+
+  docker-smoke:
+    name: Docker Frozen Build & /health Smoke Check
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production image with uv sync --frozen
+        run: docker build -t agent-evalops-router:ci .
+
+      - name: Boot container and verify /health contract
+        run: |
+          docker run -d --name evalops-smoke -p 8000:8000 \
+            -e EVALOPS_JWT_SECRET="ci-smoke-jwt-secret-32bytes-min!!" \
+            -e AUDIT_HMAC_KEY="ci-smoke-hmac-key-32bytes-min!!!" \
+            -e EXECUTION_ADAPTER="dry_run_adapter" \
+            agent-evalops-router:ci
+          for i in $(seq 1 15); do
+            if curl -fsS -o /tmp/health.json http://127.0.0.1:8000/health; then
+              cat /tmp/health.json
+              grep -q '"status":"ok"' /tmp/health.json
+              grep -q '"hmac_keyed_audit":true' /tmp/health.json
+              grep -q '"execution_adapter":"dry_run_adapter"' /tmp/health.json
+              docker rm -f evalops-smoke
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs evalops-smoke
+          docker rm -f evalops-smoke
+          exit 1

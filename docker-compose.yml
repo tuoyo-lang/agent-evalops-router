@@ -1,0 +1,20 @@
+services:
+  evalops-router:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      EVALOPS_AUDIENCE: "https://agent-evalops-router.local"
+      EVALOPS_JWT_SECRET: "${EVALOPS_JWT_SECRET:-local-compose-jwt-secret-32bytes!}"
+      AUDIT_HMAC_KEY: "${AUDIT_HMAC_KEY:-local-compose-hmac-key-32bytes!!}"
+      DRY_RUN_MODE: "false"
+      KILL_SWITCH_ACTIVE: "false"
+      EXECUTION_ADAPTER: "dry_run_adapter"
+    volumes:
+      - evalops_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  evalops_data:
